@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">LedgerExporter</string>
+    <string name="xposed_description">从微信、支付宝等软件账单页导出 CSV 交易记录</string>
+</resources>
