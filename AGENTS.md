@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-- LSPosed 模块 APK，包名 `com.kurosu.ledgerexporter`。
+- LSPosed 模块 APK，包名 `dev.kurosu.ledgerexporter`。
 - 页面载荷解析、内存去重、自动翻页和 CSV 生成都在被注入的宿主进程内完成（微信 `com.tencent.mm`、支付宝 `com.eg.android.AlipayGphone`）。
 - 模块 App 只提供设置页与框架服务状态；模块 App 进程不需要常驻运行。不要新增常驻服务、回环 IPC、SQLite 缓存或前台通知。
 - 导出入口按平台实现：支付宝在原生标题栏搜索框内插入原生「导出」按钮；微信在账单 H5 页面「查找交易」按钮右侧插入页面内绿色「导出」按钮。导出面板默认起始日期为当前日期往前推 1 个月，生成文件写入 `Download/LedgerExporter/账单_平台_起_止.csv`。
@@ -24,7 +24,7 @@
 
 ## 模块边界与目录约定
 
-代码在 `app/src/main/java/com/kurosu/ledgerexporter/`：
+代码在 `app/src/main/java/dev/kurosu/ledgerexporter/`：
 
 - `xposed/`：运行在微信/支付宝宿主进程内，只允许 Android SDK + `org.json` + libxposed API + 本仓库纯 Kotlin 类。可以引用 `parser/`、`model/`、`export/`，禁止引用 `androidx.compose.*`、`data.*`、`ui.*`、`R`。宿主侧承担解析、内存去重与 CSV 生成。
 - `parser/`：纯函数解析层，按平台由 `ParserRegistry` 路由到 `WeChatBillParser` / `AlipayBillParser`；公共工具包括 `AmountParser`、`TimeParser`、`DedupKey`、`JsonBillWalker`、`JsonFields`、`DirectionResolver`、`PageFlags`。
@@ -62,7 +62,7 @@
 - 支付宝账单列表页 URL 特征为 `render.alipay.com/p/yuyan/180020010001250615/...`（兼容页面文本「搜索交易记录」）；分析页为 `...180020010000004039...`，进入分析页必须移除入口。页面事件通过 `HostSession.onUiEvent` 驱动自动翻页/停止/关闭。不要尝试修改宿主「更多」菜单本身：支付宝 `setOptionMenu` 不是向已有「…」菜单追加项目，微信没有可靠通用菜单 JSAPI。
 - `AutoPagerController` 只调用页面内 `window.__ledgerScrollNextPage()` 触发宿主分页，随机间隔 1.5~2.8s；熔断条件：抓到起始日期之前 / `hasMore=false` / 连续 3 页无新增 / 手动停止 / 400 页上限；计时用主线程 `Handler`。
 - 捕获载荷交 `HostLedger` 在单线程 executor 中解析/去重；结束时在 executor 中调用 `CsvExporter` + `CsvFileStore` 写 CSV，成功/失败回主线程更新面板或 Toast。`HostLedger` 只用内存 `LinkedHashMap<dedupKey, ParsedTransaction>`，复用 `ParserRegistry`、`DedupKey`、`PageFlags`；同一去重键冲突时只补全空字段；导出按平台与时间区间 `>= from && < to` 筛选，不持久化。
-- 页面改版导致入口不出现时，更新 `HostSession.looksLikeBillListPage` / `findMoreButton` 或 `BillPageScripts.positionWechatEntry` / `findWechatSearchButton`；字段口径变化时更新 `ParserRegistry` 与两个平台的候选字段和金额口径。改动解析器时同步补充/更新 `app/src/test/java/com/kurosu/ledgerexporter/` 下对应 JVM 单测并运行 `:app:testDebugUnitTest`。页面刷新会清空 WebView 当前文档的 `__ledgerQueue`（最多 300 条待拉取项），宿主进程被杀后内存账本清空，这是预期行为，不要通过持久化或常驻进程规避。
+- 页面改版导致入口不出现时，更新 `HostSession.looksLikeBillListPage` / `findMoreButton` 或 `BillPageScripts.positionWechatEntry` / `findWechatSearchButton`；字段口径变化时更新 `ParserRegistry` 与两个平台的候选字段和金额口径。改动解析器时同步补充/更新 `app/src/test/java/dev/kurosu/ledgerexporter/` 下对应 JVM 单测并运行 `:app:testDebugUnitTest`。页面刷新会清空 WebView 当前文档的 `__ledgerQueue`（最多 300 条待拉取项），宿主进程被杀后内存账本清空，这是预期行为，不要通过持久化或常驻进程规避。
 
 ### 导出与存储
 

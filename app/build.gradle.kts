@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.kurosu.ledgerexporter"
+    namespace = "dev.kurosu.ledgerexporter"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.kurosu.ledgerexporter"
+        applicationId = "dev.kurosu.ledgerexporter"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
