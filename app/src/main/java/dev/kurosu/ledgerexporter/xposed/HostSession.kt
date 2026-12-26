@@ -16,6 +16,7 @@ import android.widget.Toast
 import dev.kurosu.ledgerexporter.export.CsvExportOptions
 import dev.kurosu.ledgerexporter.export.CsvExporter
 import dev.kurosu.ledgerexporter.export.CsvFileStore
+import dev.kurosu.ledgerexporter.export.ExportFilter
 import dev.kurosu.ledgerexporter.model.ParsedTransaction
 import dev.kurosu.ledgerexporter.model.Platform
 import dev.kurosu.ledgerexporter.parser.TimeParser
@@ -50,6 +51,8 @@ object HostSession {
     private var pager: AutoPagerController? = null
     private var exportFrom = 0L
     private var exportTo = 0L
+    private var exportIgnoreZeroAmount = false
+    private var exportIgnoreRefunded = false
     private var exportToken = 0
     private var activityHooksInstalled = false
 
@@ -128,14 +131,20 @@ object HostSession {
     fun onUiEvent(event: String, data: String) {
         var fromMillis = 0L
         var toMillis = 0L
+        var ignoreZeroAmount = false
+        var ignoreRefunded = false
         runCatching {
             val json = JSONObject(data)
             fromMillis = json.optLong("fromMillis", 0L)
             toMillis = json.optLong("toMillis", 0L)
+            ignoreZeroAmount = json.optBoolean("ignoreZeroAmount", false)
+            ignoreRefunded = json.optBoolean("ignoreRefunded", false)
         }
         main.post {
             when (event) {
-                "start" -> if (fromMillis > 0L && toMillis > fromMillis) startExport(fromMillis, toMillis)
+                "start" -> if (fromMillis > 0L && toMillis > fromMillis) {
+                    startExport(fromMillis, toMillis, ignoreZeroAmount, ignoreRefunded)
+                }
                 "stop" -> pager?.stop("已手动停止")
                 "close" -> if (pager != null) pager?.stop("已手动停止")
             }
@@ -347,11 +356,18 @@ object HostSession {
         evaluate("window.__LedgerUi && window.__LedgerUi.configure($config);")
     }
 
-    private fun startExport(fromMillis: Long, toMillis: Long) {
+    private fun startExport(
+        fromMillis: Long,
+        toMillis: Long,
+        ignoreZeroAmount: Boolean,
+        ignoreRefunded: Boolean,
+    ) {
         exportToken++
         val token = exportToken
         exportFrom = fromMillis
         exportTo = toMillis
+        exportIgnoreZeroAmount = ignoreZeroAmount
+        exportIgnoreRefunded = ignoreRefunded
         pager?.stop("重新开始")
         evaluate("window.__LedgerUi && window.__LedgerUi.setRunning(true);")
         pager = AutoPagerController(
@@ -372,7 +388,11 @@ object HostSession {
             setRunningUi(false)
             return
         }
-        val rows = HostLedger.exportRows(platform, from, to)
+        val rows = ExportFilter.apply(
+            HostLedger.exportRows(platform, from, to),
+            ignoreZeroAmount = exportIgnoreZeroAmount,
+            ignoreRefunded = exportIgnoreRefunded,
+        )
         if (rows.isEmpty()) {
             setRunningUi(false)
             updateUiStatus("所选时间范围内没有记录")

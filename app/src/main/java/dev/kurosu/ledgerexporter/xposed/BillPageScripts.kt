@@ -68,6 +68,8 @@ window.__ledgerScrollNextPage = function () {
   var modalShadow = null;
   var startInput = null;
   var endInput = null;
+  var ignoreZeroInput = null;
+  var ignoreRefundInput = null;
   var statusNode = null;
   var actionButton = null;
   var titleNode = null;
@@ -283,6 +285,12 @@ window.__ledgerScrollNextPage = function () {
       '}',
       '.le-input:focus { border-color: var(--le-accent); }',
       '.le-input:disabled { opacity: 0.55; }',
+      '.le-check {',
+      '  display: flex; align-items: center; gap: 8px; margin: 10px 0;',
+      '  font-size: 13px; color: #333333; cursor: pointer;',
+      '}',
+      '.le-check input { width: 16px; height: 16px; accent-color: var(--le-accent); margin: 0; }',
+      '.le-check input:disabled { opacity: 0.55; }',
       '.le-status { font-size: 12px; line-height: 1.5; color: #666666; min-height: 36px; margin-top: 10px; }',
       '.le-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }',
       '.le-btn {',
@@ -347,6 +355,26 @@ window.__ledgerScrollNextPage = function () {
     endRow.appendChild(endInput);
     card.appendChild(endRow);
 
+    var zeroRow = document.createElement('label');
+    zeroRow.className = 'le-check';
+    ignoreZeroInput = document.createElement('input');
+    ignoreZeroInput.type = 'checkbox';
+    var zeroLabel = document.createElement('span');
+    zeroLabel.textContent = '忽略金额为 0 的交易';
+    zeroRow.appendChild(ignoreZeroInput);
+    zeroRow.appendChild(zeroLabel);
+    card.appendChild(zeroRow);
+
+    var refundRow = document.createElement('label');
+    refundRow.className = 'le-check';
+    ignoreRefundInput = document.createElement('input');
+    ignoreRefundInput.type = 'checkbox';
+    var refundLabel = document.createElement('span');
+    refundLabel.textContent = '忽略已全额退款交易';
+    refundRow.appendChild(ignoreRefundInput);
+    refundRow.appendChild(refundLabel);
+    card.appendChild(refundRow);
+
     statusNode = document.createElement('div');
     statusNode.className = 'le-status';
     statusNode.textContent = '选择区间后会从当前页面自动向下翻页抓取，抓到起始日期即停。';
@@ -389,7 +417,12 @@ window.__ledgerScrollNextPage = function () {
       state.running = true;
       refreshRunningUi();
       setStatus('正在翻页抓取…');
-      sendUiEvent('start', { fromMillis: from, toMillis: to });
+      sendUiEvent('start', {
+        fromMillis: from,
+        toMillis: to,
+        ignoreZeroAmount: !!(ignoreZeroInput && ignoreZeroInput.checked),
+        ignoreRefunded: !!(ignoreRefundInput && ignoreRefundInput.checked)
+      });
     });
     actions.appendChild(actionButton);
     card.appendChild(actions);
@@ -404,6 +437,8 @@ window.__ledgerScrollNextPage = function () {
     actionButton.textContent = state.running ? '停止' : '开始导出';
     if (startInput) startInput.disabled = state.running;
     if (endInput) endInput.disabled = state.running;
+    if (ignoreZeroInput) ignoreZeroInput.disabled = state.running;
+    if (ignoreRefundInput) ignoreRefundInput.disabled = state.running;
   }
 
   function setStatus(text) {
