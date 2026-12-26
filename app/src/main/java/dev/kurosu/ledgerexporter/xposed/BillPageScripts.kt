@@ -62,6 +62,10 @@ window.__ledgerScrollNextPage = function () {
     status: ''
   };
   var accent = platform === 'ALIPAY' ? '#1677FF' : '#07C160';
+  var accentSoft = platform === 'ALIPAY' ? '#E8F3FF' : '#E7F8EF';
+  var accentBorder = platform === 'ALIPAY' ? '#9CC7FF' : '#8FE0B4';
+  var accentShadow = platform === 'ALIPAY' ? 'rgba(22, 119, 255, 0.28)' : 'rgba(7, 193, 96, 0.28)';
+  var calendarRadius = platform === 'ALIPAY' ? '20px' : '16px';
   var fontFamily = 'sans-serif';
   var radius = '8px';
   var modalHost = null;
@@ -73,6 +77,16 @@ window.__ledgerScrollNextPage = function () {
   var statusNode = null;
   var actionButton = null;
   var titleNode = null;
+  var calendarOverlay = null;
+  var calendarTitleNode = null;
+  var calendarGridNode = null;
+  var calendarTarget = null;
+  var calendarYear = 0;
+  var calendarMonth = 0;
+  var calendarMode = 'days';
+  var calendarDaysNode = null;
+  var calendarChoiceNode = null;
+  var calendarRangeStart = 0;
 
   function pad2(value) { return value < 10 ? '0' + value : String(value); }
 
@@ -238,6 +252,10 @@ window.__ledgerScrollNextPage = function () {
 
   function applyHostTheme(host) {
     host.style.setProperty('--le-accent', accent);
+    host.style.setProperty('--le-accent-soft', accentSoft);
+    host.style.setProperty('--le-accent-border', accentBorder);
+    host.style.setProperty('--le-accent-shadow', accentShadow);
+    host.style.setProperty('--le-cal-radius', calendarRadius);
     host.style.setProperty('--le-radius', radius);
     host.style.setProperty('--le-font', fontFamily);
   }
@@ -254,7 +272,7 @@ window.__ledgerScrollNextPage = function () {
 
   function baseStyles() {
     return [
-      ':host { --le-accent: ' + accent + '; --le-radius: ' + radius + '; --le-font: ' + fontFamily + '; }',
+      ':host { --le-accent: ' + accent + '; --le-accent-soft: ' + accentSoft + '; --le-accent-border: ' + accentBorder + '; --le-accent-shadow: ' + accentShadow + '; --le-cal-radius: ' + calendarRadius + '; --le-radius: ' + radius + '; --le-font: ' + fontFamily + '; }',
       '* { box-sizing: border-box; }',
       '.le-entry {',
       '  display: inline-flex; align-items: center; justify-content: center;',
@@ -285,6 +303,88 @@ window.__ledgerScrollNextPage = function () {
       '}',
       '.le-input:focus { border-color: var(--le-accent); }',
       '.le-input:disabled { opacity: 0.55; }',
+      '.le-cal {',
+      '  position: absolute; top: 0; left: 0; right: 0; bottom: 0;',
+      '  display: flex; align-items: center; justify-content: center;',
+      '  background: rgba(0, 0, 0, 0.38); padding: 16px;',
+      '  animation: le-cal-fade 160ms ease-out;',
+      '}',
+      '@keyframes le-cal-fade { from { opacity: 0; } to { opacity: 1; } }',
+      '.le-cal-card {',
+      '  width: 336px; max-width: 90vw; background: #ffffff; color: #1f2329;',
+      '  border-radius: var(--le-cal-radius); padding: 16px 16px 10px;',
+      '  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.08);',
+      '  font-family: var(--le-font); animation: le-cal-pop 180ms ease-out;',
+      '}',
+      '@keyframes le-cal-pop {',
+      '  from { opacity: 0; transform: translateY(10px) scale(0.97); }',
+      '  to { opacity: 1; transform: none; }',
+      '}',
+      '.le-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }',
+      '.le-cal-title {',
+      '  display: inline-flex; align-items: center; gap: 4px;',
+      '  border: none; background: transparent; padding: 6px 10px; border-radius: 10px;',
+      '  font-family: var(--le-font); font-size: 17px; font-weight: 600; line-height: 1.2;',
+      '  color: #1f2329; letter-spacing: 0.2px; cursor: pointer;',
+      '  -webkit-tap-highlight-color: transparent;',
+      '}',
+      '.le-cal-title:active { background: var(--le-accent-soft); }',
+      '.le-cal-title.is-static { cursor: default; }',
+      '.le-cal-title.is-static:active { background: transparent; }',
+      '.le-cal-title.is-link::after {',
+      '  content: ""; width: 6px; height: 6px; margin-left: 2px;',
+      '  border-right: 1.5px solid #86909c; border-bottom: 1.5px solid #86909c;',
+      '  transform: rotate(45deg) translateY(-2px);',
+      '}',
+      '.le-cal-nav {',
+      '  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;',
+      '  border: none; background: transparent; color: #4e5969;',
+      '  border-radius: 50%; cursor: pointer;',
+      '}',
+      '.le-cal-nav:active { background: var(--le-accent-soft); color: var(--le-accent); }',
+      '.le-cal-week, .le-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }',
+      '.le-cal-week span { text-align: center; font-size: 12px; font-weight: 500; color: #86909c; padding: 6px 0 4px; }',
+      '.le-cal-grid { row-gap: 2px; }',
+      '.le-cal-day {',
+      '  width: 38px; max-width: 100%; height: 38px; justify-self: center;',
+      '  border: none; background: transparent; border-radius: 50%;',
+      '  font-family: var(--le-font); font-size: 14px; color: #1f2329; cursor: pointer;',
+      '  -webkit-tap-highlight-color: transparent;',
+      '}',
+      '.le-cal-day:active { background: var(--le-accent-soft); }',
+      '.le-cal-day.is-muted { color: #c9cdd4; }',
+      '.le-cal-day.is-today { color: var(--le-accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--le-accent-border); }',
+      '.le-cal-day.is-selected {',
+      '  background: var(--le-accent); color: #ffffff; font-weight: 600;',
+      '  box-shadow: 0 4px 12px var(--le-accent-shadow);',
+      '}',
+      '.le-cal-day.is-selected:active { background: var(--le-accent); opacity: 0.85; }',
+      '.le-cal-choice {',
+      '  display: none; grid-template-columns: repeat(3, 1fr); row-gap: 6px;',
+      '  padding: 4px 0 6px;',
+      '}',
+      '.le-cal-pick {',
+      '  height: 44px; border: none; background: transparent; border-radius: 12px;',
+      '  font-family: var(--le-font); font-size: 14px; color: #1f2329; cursor: pointer;',
+      '  -webkit-tap-highlight-color: transparent;',
+      '}',
+      '.le-cal-pick:active { background: var(--le-accent-soft); }',
+      '.le-cal-pick.is-current { color: var(--le-accent); font-weight: 600; }',
+      '.le-cal-pick.is-selected {',
+      '  background: var(--le-accent); color: #ffffff; font-weight: 600;',
+      '  box-shadow: 0 4px 12px var(--le-accent-shadow);',
+      '}',
+      '.le-cal-pick.is-selected:active { opacity: 0.85; }',
+      '.le-cal-foot {',
+      '  display: flex; align-items: center; justify-content: space-between;',
+      '  margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f2f5;',
+      '}',
+      '.le-cal-action {',
+      '  border: none; background: transparent; font-family: var(--le-font); font-size: 14px;',
+      '  color: #86909c; padding: 8px 10px; border-radius: 10px; cursor: pointer;',
+      '}',
+      '.le-cal-action:active { background: rgba(0, 0, 0, 0.05); }',
+      '.le-cal-action.is-accent { color: var(--le-accent); font-weight: 600; }',
       '.le-check {',
       '  display: flex; align-items: center; gap: 8px; margin: 10px 0;',
       '  font-size: 13px; color: #333333; cursor: pointer;',
@@ -301,6 +401,255 @@ window.__ledgerScrollNextPage = function () {
       '.le-btn-primary { background: var(--le-accent); color: #ffffff; }',
       '.le-btn:active { opacity: 0.75; }'
     ].join('\n');
+  }
+
+  function createDateInput() {
+    var input = document.createElement('input');
+    input.className = 'le-input';
+    input.type = 'text';
+    input.readOnly = true;
+    input.placeholder = '请选择日期';
+    input.style.cursor = 'pointer';
+    input.addEventListener('click', function () {
+      openCalendar(input);
+    });
+    return input;
+  }
+
+  function buildCalendar() {
+    if (calendarOverlay || !modalShadow) return;
+    calendarOverlay = document.createElement('div');
+    calendarOverlay.className = 'le-cal';
+    calendarOverlay.style.display = 'none';
+    calendarOverlay.addEventListener('click', closeCalendar);
+
+    var card = document.createElement('div');
+    card.className = 'le-cal-card';
+    card.addEventListener('click', function (event) {
+      event.stopPropagation();
+    });
+
+    var head = document.createElement('div');
+    head.className = 'le-cal-head';
+    var prevButton = document.createElement('button');
+    prevButton.className = 'le-cal-nav';
+    prevButton.type = 'button';
+    prevButton.setAttribute('aria-label', '上个月');
+    prevButton.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+    prevButton.addEventListener('click', function () {
+      navigateCalendar(-1);
+    });
+    calendarTitleNode = document.createElement('button');
+    calendarTitleNode.className = 'le-cal-title';
+    calendarTitleNode.type = 'button';
+    calendarTitleNode.addEventListener('click', function () {
+      if (calendarMode === 'days') {
+        calendarMode = 'months';
+        renderCalendar();
+      } else if (calendarMode === 'months') {
+        calendarMode = 'years';
+        calendarRangeStart = Math.floor((calendarYear - 1) / 12) * 12 + 1;
+        renderCalendar();
+      }
+    });
+    var nextButton = document.createElement('button');
+    nextButton.className = 'le-cal-nav';
+    nextButton.type = 'button';
+    nextButton.setAttribute('aria-label', '下个月');
+    nextButton.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>';
+    nextButton.addEventListener('click', function () {
+      navigateCalendar(1);
+    });
+    head.appendChild(prevButton);
+    head.appendChild(calendarTitleNode);
+    head.appendChild(nextButton);
+    card.appendChild(head);
+
+    var week = document.createElement('div');
+    week.className = 'le-cal-week';
+    var weekNames = ['日', '一', '二', '三', '四', '五', '六'];
+    for (var i = 0; i < weekNames.length; i++) {
+      var weekCell = document.createElement('span');
+      weekCell.textContent = weekNames[i];
+      week.appendChild(weekCell);
+    }
+    calendarDaysNode = document.createElement('div');
+    calendarDaysNode.className = 'le-cal-days';
+    calendarDaysNode.appendChild(week);
+
+    calendarGridNode = document.createElement('div');
+    calendarGridNode.className = 'le-cal-grid';
+    calendarDaysNode.appendChild(calendarGridNode);
+    card.appendChild(calendarDaysNode);
+
+    calendarChoiceNode = document.createElement('div');
+    calendarChoiceNode.className = 'le-cal-choice';
+    card.appendChild(calendarChoiceNode);
+
+    var foot = document.createElement('div');
+    foot.className = 'le-cal-foot';
+    var todayButton = document.createElement('button');
+    todayButton.className = 'le-cal-action is-accent';
+    todayButton.type = 'button';
+    todayButton.textContent = '今天';
+    todayButton.addEventListener('click', function () {
+      if (!calendarTarget) return;
+      calendarTarget.value = todayDay();
+      closeCalendar();
+    });
+    var cancelButton = document.createElement('button');
+    cancelButton.className = 'le-cal-action';
+    cancelButton.type = 'button';
+    cancelButton.textContent = '取消';
+    cancelButton.addEventListener('click', closeCalendar);
+    foot.appendChild(todayButton);
+    foot.appendChild(cancelButton);
+    card.appendChild(foot);
+
+    calendarOverlay.appendChild(card);
+    modalShadow.appendChild(calendarOverlay);
+  }
+
+  function renderCalendar() {
+    if (!calendarGridNode || !calendarTitleNode) return;
+    var daysMode = calendarMode === 'days';
+    if (calendarDaysNode) calendarDaysNode.style.display = daysMode ? 'block' : 'none';
+    if (calendarChoiceNode) calendarChoiceNode.style.display = daysMode ? 'none' : 'grid';
+    if (daysMode) {
+      calendarTitleNode.className = 'le-cal-title is-link';
+      calendarTitleNode.textContent = calendarYear + '年' + (calendarMonth + 1) + '月';
+      renderDays();
+    } else if (calendarMode === 'months') {
+      calendarTitleNode.className = 'le-cal-title is-link';
+      calendarTitleNode.textContent = calendarYear + '年';
+      renderMonths();
+    } else {
+      calendarTitleNode.className = 'le-cal-title is-static';
+      calendarTitleNode.textContent = calendarRangeStart + '年 - ' + (calendarRangeStart + 11) + '年';
+      renderYears();
+    }
+  }
+
+  function renderDays() {
+    calendarGridNode.textContent = '';
+    var firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+    var selectedDay = calendarTarget ? calendarTarget.value : '';
+    var todayKey = todayDay();
+    for (var index = 0; index < 42; index++) {
+      var cellDate = new Date(calendarYear, calendarMonth, 1 - firstDay + index);
+      var dayButton = document.createElement('button');
+      dayButton.className = 'le-cal-day';
+      dayButton.type = 'button';
+      dayButton.textContent = String(cellDate.getDate());
+      if (cellDate.getMonth() !== calendarMonth || cellDate.getFullYear() !== calendarYear) {
+        dayButton.className += ' is-muted';
+      }
+      var dayKey = isoDay(cellDate);
+      if (dayKey === todayKey) dayButton.className += ' is-today';
+      if (dayKey === selectedDay) dayButton.className += ' is-selected';
+      (function (button, value) {
+        button.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (calendarTarget) calendarTarget.value = value;
+          closeCalendar();
+        });
+      })(dayButton, dayKey);
+      calendarGridNode.appendChild(dayButton);
+    }
+  }
+
+  function renderMonths() {
+    calendarChoiceNode.textContent = '';
+    var now = new Date();
+    var selectedValue = calendarTarget ? calendarTarget.value : '';
+    for (var month = 0; month < 12; month++) {
+      var monthButton = document.createElement('button');
+      monthButton.className = 'le-cal-pick';
+      monthButton.type = 'button';
+      monthButton.textContent = (month + 1) + '月';
+      if (calendarYear === now.getFullYear() && month === now.getMonth()) {
+        monthButton.className += ' is-current';
+      }
+      if (selectedValue.slice(0, 7) === calendarYear + '-' + pad2(month + 1)) {
+        monthButton.className += ' is-selected';
+      }
+      (function (targetMonth) {
+        monthButton.addEventListener('click', function (event) {
+          event.stopPropagation();
+          calendarMonth = targetMonth;
+          calendarMode = 'days';
+          renderCalendar();
+        });
+      })(month);
+      calendarChoiceNode.appendChild(monthButton);
+    }
+  }
+
+  function renderYears() {
+    calendarChoiceNode.textContent = '';
+    var now = new Date();
+    var selectedYear = calendarTarget ? Number(String(calendarTarget.value).split('-')[0]) : 0;
+    for (var offset = 0; offset < 12; offset++) {
+      var year = calendarRangeStart + offset;
+      var yearButton = document.createElement('button');
+      yearButton.className = 'le-cal-pick';
+      yearButton.type = 'button';
+      yearButton.textContent = year + '年';
+      if (year === now.getFullYear()) yearButton.className += ' is-current';
+      if (year === selectedYear) yearButton.className += ' is-selected';
+      (function (targetYear) {
+        yearButton.addEventListener('click', function (event) {
+          event.stopPropagation();
+          calendarYear = targetYear;
+          calendarMode = 'months';
+          renderCalendar();
+        });
+      })(year);
+      calendarChoiceNode.appendChild(yearButton);
+    }
+  }
+
+  function shiftCalendarMonth(delta) {
+    var date = new Date(calendarYear, calendarMonth + delta, 1);
+    calendarYear = date.getFullYear();
+    calendarMonth = date.getMonth();
+    renderCalendar();
+  }
+
+  function navigateCalendar(delta) {
+    if (calendarMode === 'days') {
+      shiftCalendarMonth(delta);
+    } else if (calendarMode === 'months') {
+      calendarYear += delta;
+      renderCalendar();
+    } else {
+      calendarRangeStart += delta * 12;
+      renderCalendar();
+    }
+  }
+
+  function openCalendar(input) {
+    if (!input || input.disabled) return;
+    buildCalendar();
+    if (!calendarOverlay) return;
+    calendarTarget = input;
+    var baseMillis = parseDayMillis(input.value);
+    var date = baseMillis > 0 ? new Date(baseMillis) : new Date();
+    calendarYear = date.getFullYear();
+    calendarMonth = date.getMonth();
+    calendarMode = 'days';
+    renderCalendar();
+    calendarOverlay.style.display = 'flex';
+  }
+
+  function closeCalendar() {
+    if (calendarOverlay) calendarOverlay.style.display = 'none';
+    if (calendarTarget) {
+      try {
+        calendarTarget.blur();
+      } catch (e) {}
+    }
+    calendarTarget = null;
   }
 
   function ensureModal() {
@@ -336,9 +685,7 @@ window.__ledgerScrollNextPage = function () {
     var startLabel = document.createElement('span');
     startLabel.className = 'le-label';
     startLabel.textContent = '起始日期';
-    startInput = document.createElement('input');
-    startInput.className = 'le-input';
-    startInput.type = 'date';
+    startInput = createDateInput();
     startRow.appendChild(startLabel);
     startRow.appendChild(startInput);
     card.appendChild(startRow);
@@ -348,9 +695,7 @@ window.__ledgerScrollNextPage = function () {
     var endLabel = document.createElement('span');
     endLabel.className = 'le-label';
     endLabel.textContent = '结束日期';
-    endInput = document.createElement('input');
-    endInput.className = 'le-input';
-    endInput.type = 'date';
+    endInput = createDateInput();
     endRow.appendChild(endLabel);
     endRow.appendChild(endInput);
     card.appendChild(endRow);
@@ -439,6 +784,7 @@ window.__ledgerScrollNextPage = function () {
     if (endInput) endInput.disabled = state.running;
     if (ignoreZeroInput) ignoreZeroInput.disabled = state.running;
     if (ignoreRefundInput) ignoreRefundInput.disabled = state.running;
+    if (state.running) closeCalendar();
   }
 
   function setStatus(text) {
@@ -461,6 +807,7 @@ window.__ledgerScrollNextPage = function () {
   }
 
   function closePanel() {
+    closeCalendar();
     if (modalHost) modalHost.style.display = 'none';
     state.running = false;
     refreshRunningUi();
